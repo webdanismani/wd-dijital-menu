@@ -30,7 +30,7 @@ header('X-Robots-Tag: noindex');
 <link rel="stylesheet" href="<?= e(asset('fonts.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('screen.css')) ?>">
 </head>
-<body class="scr theme-<?= e($sc['theme']) ?> layout-<?= e($sc['layout']) ?>" data-api="<?= e($api) ?>" data-key="<?= e($screen['screen_key']) ?>">
+<body class="scr theme-<?= e($sc['theme']) ?> layout-<?= e($sc['layout']) ?>" data-api="<?= e($api) ?>" data-key="<?= e($screen['screen_key']) ?>" data-app="<?= e(APP_VERSION) ?>">
 <div class="m" data-menu>
     <header class="m-head">
         <img class="m-logo" alt="" hidden>

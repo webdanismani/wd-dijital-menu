@@ -109,6 +109,7 @@ final class Menu
                     'price'    => $k['price'] !== null ? self::price((float) $k['price']) : '',
                     'old'      => $k['old_price'] !== null ? self::price((float) $k['old_price']) : '',
                     'image'    => self::imageUrl((string) $k['image']),
+                    'video'    => Video::payload($k),
                     'color'    => $k['color'],
                     'days'     => $k['days'],
                     'from'     => $k['time_from'],
@@ -121,6 +122,7 @@ final class Menu
 
         return [
             'ok'        => true,
+            'app'       => APP_VERSION,
             'version'   => self::version($screen),
             'now'       => time(),
             'tz_offset' => (int) date('Z'),

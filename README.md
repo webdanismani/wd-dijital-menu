@@ -39,6 +39,7 @@ Kendi hostinginize kurulur. Akıllı TV'nin tarayıcısı, Android TV kutusu vey
 - **Tükendi düğmesi:** Ürünü tek tıkla "Tükendi" yapın; fiyat gizlenir, panodan tek tıkla yeniden satışa açılır.
 - **Toplu fiyat güncelleme:** Seçtiğiniz kategorilere yüzde veya tutar olarak zam ya da indirim, 5 veya 10'a yuvarlama. Uygulamadan önce eski ve yeni fiyatların listesini görürsünüz.
 - **Kampanyalar:** Menünün yanında veya tam ekran dönen slaytlar. Gün, saat ve tarih aralığı verilebilir (ör. hafta içi 15:00-18:00); gece yarısını aşan saatler desteklenir. Görsel veya renkli arka plan.
+- **Video slaytları:** Kampanyaya YouTube, Vimeo veya `.mp4` / `.webm` bağlantısı ekleyin; video slaytta oynar, bitince sıradaki slayta geçilir. Sığdır / doldur yerleşimi, süre sınırı, isteğe bağlı ses. Video açılamazsa slayt görseli ve yazısıyla gösterilir, ekran takılmaz.
 - **Çoklu ekran:** Her TV için ayrı ekran ve adres: biri kahvaltıyı, diğeri içecekleri veya yalnızca kampanyaları gösterebilir.
 - **Akıllı yerleşim:** Menü sütunlara kendiliğinden dağılır. Sığmazsa önce biraz küçültülür, yine sığmazsa sayfalara bölünüp sırayla gösterilir; boş yer kalırsa yazılar büyütülür.
 - **3 tema:** Bistro (koyu yeşil), Gece (koyu, turuncu vurgulu) ve Beyaz. Logonuzu ekleyebilirsiniz.
@@ -103,9 +104,25 @@ Kendi hostinginize kurulur. Akıllı TV'nin tarayıcısı, Android TV kutusu vey
 
 Her ekranın kategorileri, teması, sütun sayısı, sayfa ve slayt süreleri ayrıdır. TV'de açmak için: akıllı TV tarayıcısı, Android TV kutusunda Fully Kiosk Browser gibi bir kiosk uygulaması veya Raspberry Pi'de `chromium --kiosk "ekran adresi"`.
 
+### Video slaytları
+
+**Kampanyalar** sayfasında kampanyanın **Video bağlantısı** alanına adresi yapıştırmanız yeterlidir:
+
+| Kaynak | Örnek bağlantı |
+|---|---|
+| YouTube (Shorts ve canlı yayın dahil) | `https://www.youtube.com/watch?v=...`, `https://youtu.be/...` |
+| Vimeo (gizli bağlantılar dahil) | `https://vimeo.com/123456789` |
+| Doğrudan dosya | `https://siteniz.com/video/tanitim.mp4` (`.mp4`, `.webm`) |
+
+- Video sessiz başlar ve bitince sıradaki slayta geçilir; tek slayt varsa video döngüde oynar. **Gösterim süresi** verirseniz video o kadar saniye gösterilir.
+- **Sığdır** videonun tamamını gösterir, **Doldur** alanı kaplayıp kenarları kırpar. Başlık ve fiyat isterseniz videonun üzerinde kalır.
+- Video başlayana kadar ya da açılamazsa (internet yok, video silinmiş, gömülmesi kapatılmış) slaytın görseli ve yazıları gösterilir.
+- **Sesli oynatma:** Tarayıcılar sesli videonun kendiliğinden başlamasını engeller; engellenirse video sessiz oynar. Ses için kiosk uygulamasında otomatik oynatma iznini açın (Fully Kiosk: *Autoplay Videos*; Chromium: `--autoplay-policy=no-user-gesture-required`).
+- YouTube ve Vimeo videoları için TV'nin internete çıkabilmesi gerekir. Site `https` ise dosya bağlantısı da `https` olmalıdır.
+
 ### Güncelleme
 
-`data/` ve `uploads/` klasörleri dışındaki dosyaları yeni sürümle değiştirin. Menünüz, görselleriniz ve ayarlarınız korunur.
+`data/` ve `uploads/` klasörleri dışındaki dosyaları yeni sürümle değiştirin. Menünüz, görselleriniz ve ayarlarınız korunur; veritabanı ilk açılışta kendiliğinden yükseltilir. Açık TV ekranlarını bir kez yenileyin (yenilemezseniz gece 04:00'te kendileri yenilenir).
 
 ### Destek
 
@@ -144,6 +161,7 @@ It installs on your own hosting. A smart TV browser, an Android TV box or a Rasp
 - **Sold-out switch:** one click hides the price and shows "Sold out"; one click on the dashboard puts it back on sale.
 - **Bulk price update:** raise or lower prices in selected categories by percent or amount, with rounding to 5 or 10. You see old and new prices before applying.
 - **Promotions:** rotating slides next to the menu or full screen, with days, hours and date ranges (overnight hours supported), image or colour background.
+- **Video slides:** add a YouTube, Vimeo or direct `.mp4` / `.webm` link to a promotion; the video plays in the slide and the next slide follows when it ends. Fit or fill, a time limit and optional sound. If the video cannot play, the slide shows its image and texts instead, so the screen never stalls.
 - **Multiple screens:** a separate screen and address for each TV — breakfast on one, drinks or promotions on another.
 - **Smart layout:** the menu flows into columns; if it does not fit it is scaled down slightly, then split into rotating pages; spare space makes the text larger.
 - **3 themes** (Bistro, Night, White) and your own logo. **Landscape and portrait** screens.
@@ -162,9 +180,19 @@ It installs on your own hosting. A smart TV browser, an Android TV box or a Rasp
 
 On **Nginx**, deny `^/(data|app|lang)/` and PHP files under `^/uploads/`.
 
+### Video slides
+
+Paste the address into the **Video link** field of a promotion: a YouTube link (Shorts and live included), a Vimeo link (unlisted links included) or a direct file ending in `.mp4` / `.webm`.
+
+- The video starts muted and the next slide follows when it ends; with a single slide it loops. Set **Show for** to limit it to a number of seconds.
+- **Fit** shows the whole video, **Fill** covers the area and crops the edges. The title and price can stay over the video.
+- Until the video starts, or if it cannot play (no internet, removed video, embedding disabled), the slide shows its image and texts.
+- **Sound:** browsers block videos from starting with sound on their own; if blocked, the video plays muted. Allow autoplay in your kiosk app for sound (Fully Kiosk: *Autoplay Videos*; Chromium: `--autoplay-policy=no-user-gesture-required`).
+- YouTube and Vimeo need internet access on the TV. On an `https` site, file links must be `https` too.
+
 ### Updating
 
-Replace every file except the `data/` and `uploads/` folders. Your menu, images and settings are kept.
+Replace every file except the `data/` and `uploads/` folders. Your menu, images and settings are kept, and the database upgrades itself on first load. Refresh open TV screens once (otherwise they refresh themselves at 04:00).
 
 ### Support
 

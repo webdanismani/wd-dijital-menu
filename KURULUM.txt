@@ -1,4 +1,4 @@
-WD Dijital Menü 1.0.0
+WD Dijital Menü 1.1.0
 Web Danışmanı · webdanismani.com · Destek: oblifex.com
 Ücretsizdir, satılamaz (CC BY-NC-SA 4.0).
 
@@ -23,8 +23,18 @@ MENÜ
 - Fiyat değişiklikleri ekranlara en geç 30 saniyede yansır.
 - Görsel yüklemek için uploads/ klasörü yazılabilir olmalıdır (755).
 
+VİDEO SLAYTLARI
+- Kampanyalar sayfasında "Video bağlantısı" alanına YouTube, Vimeo veya .mp4 / .webm
+  ile biten doğrudan video adresini yapıştırın.
+- Video sessiz başlar, bitince sıradaki slayta geçilir; tek slayt varsa döngüde oynar.
+- Video açılamazsa slaytın görseli ve yazıları gösterilir.
+- Sesli oynatma için kiosk uygulamasında otomatik oynatma iznini açın
+  (Fully Kiosk: Autoplay Videos; Chromium: --autoplay-policy=no-user-gesture-required).
+
 GÜNCELLEME
 - data/ ve uploads/ dışındaki dosyaları yeni sürümle değiştirin; verileriniz korunur.
+- Veritabanı ilk açılışta kendiliğinden yükseltilir. Açık TV ekranlarını bir kez yenileyin
+  (yenilemezseniz gece 04:00'te kendileri yenilenir).
 
 DESTEK
 - Sorular ve hata bildirimleri: https://oblifex.com webmaster destek forumu

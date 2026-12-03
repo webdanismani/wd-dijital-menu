@@ -14,6 +14,6 @@ if (!$screen) {
 }
 
 if (get_str('v') !== '' && get_str('v') === Menu::version($screen)) {
-    json_out(['ok' => true, 'same' => true, 'now' => time()]);
+    json_out(['ok' => true, 'same' => true, 'now' => time(), 'app' => APP_VERSION]);
 }
 json_out(Menu::payload($screen));

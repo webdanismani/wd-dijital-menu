@@ -24,7 +24,8 @@ function base_path(): string
     }
     $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
     for ($i = 0; $i < APP_DEPTH; $i++) {
-        $dir = dirname($dir);
+        // Windows'ta dirname('/admin') ters eğik çizgi döndürür
+        $dir = str_replace('\\', '/', dirname($dir));
     }
     $dir = rtrim($dir, '/') . '/';
     return $dir === '//' ? '/' : $dir;

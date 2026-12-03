@@ -112,6 +112,15 @@
 		sync();
 	});
 
+	/* Yalnızca bir alan doluyken görünen seçenekler: data-filled="alan" */
+	$$('[data-filled]').forEach(function (el) {
+		var input = $('[name="' + el.dataset.filled + '"]', el.closest('form') || document);
+		if (!input) return;
+		function sync() { el.hidden = input.value.trim() === ''; }
+		input.addEventListener('input', sync);
+		sync();
+	});
+
 	/* Ekran önizlemesi: 1920x1080 sayfayı kutuya sığdırır */
 	function fit() {
 		$$('.preview iframe').forEach(function (f) {

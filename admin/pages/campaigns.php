@@ -33,6 +33,11 @@ if (is_post()) {
             flash(t('camp.err_title'), 'error');
             redirect($self . ($id ? '&edit=' . $id : ''));
         }
+        $video = mb_substr(post_str('video_url'), 0, 300);
+        if ($video !== '' && !Video::parse($video)) {
+            flash(t('camp.err_video'), 'error');
+            redirect($self . ($id ? '&edit=' . $id : ''));
+        }
         $up = Upload::save('image');
         if (!$up['ok']) {
             flash($up['error'], 'error');
@@ -54,6 +59,11 @@ if (is_post()) {
             'price'     => $num('price'),
             'old_price' => $num('old_price'),
             'image'     => $image,
+            'video_url'     => $video,
+            'video_fit'     => post_str('video_fit') === 'cover' ? 'cover' : 'contain',
+            'video_sound'   => post_bool('video_sound'),
+            'video_text'    => post_bool('video_text'),
+            'video_seconds' => max(0, min(86400, post_int('video_seconds'))),
             'color'     => isset($colors[$color]) ? $color : 'accent',
             'days'      => $days ?: '1234567',
             'time_from' => $time('time_from'),
@@ -91,7 +101,7 @@ if (is_post()) {
 
 $list = DB::all('SELECT * FROM {campaigns} ORDER BY sort_order, id');
 $edit = get_int('edit') ? DB::row('SELECT * FROM {campaigns} WHERE id = ?', [get_int('edit')]) : null;
-$c = $edit ?: ['id' => 0, 'title' => '', 'subtitle' => '', 'price' => null, 'old_price' => null, 'image' => '', 'color' => 'accent', 'days' => '1234567', 'time_from' => '', 'time_to' => '', 'date_from' => '', 'date_to' => '', 'is_active' => 1];
+$c = $edit ?: ['id' => 0, 'title' => '', 'subtitle' => '', 'price' => null, 'old_price' => null, 'image' => '', 'video_url' => '', 'video_fit' => 'contain', 'video_sound' => 0, 'video_text' => 0, 'video_seconds' => 0, 'color' => 'accent', 'days' => '1234567', 'time_from' => '', 'time_to' => '', 'date_from' => '', 'date_to' => '', 'is_active' => 1];
 $fmt = fn ($v) => $v === null ? '' : number_format((float) $v, abs((float) $v - round((float) $v)) < 0.005 ? 0 : 2, ',', '.');
 $when = function (array $k) use ($dayNames): string {
     $parts = [];
@@ -125,7 +135,7 @@ View::adminStart(t('nav.campaigns'), 'campaigns');
                                 <button class="iconbtn iconbtn-sm" name="move" value="<?= (int) $k['id'] ?>:down" <?= $n === count($list) - 1 ? 'disabled' : '' ?>><?= View::icon('arrow-dn', 14) ?></button>
                             </td>
                             <td><span class="swatch swatch-<?= e($k['color']) ?>"></span></td>
-                            <td><a class="strong" href="<?= e($self . '&edit=' . $k['id']) ?>"><?= e($k['title']) ?></a><span class="sub"><?= e($when($k)) ?></span></td>
+                            <td><a class="strong" href="<?= e($self . '&edit=' . $k['id']) ?>"><?= e($k['title']) ?></a><span class="sub"><?= e($when($k)) ?><?php if ($k['video_url'] !== '') : ?> · <?= View::icon('play', 13) ?> <?= e(Video::label((string) $k['video_url'])) ?><?php endif; ?></span></td>
                             <td class="num nowrap"><?= $k['price'] !== null ? e(Menu::price((float) $k['price'])) : '' ?></td>
                             <td class="actions">
                                 <a class="iconbtn iconbtn-sm" href="<?= e($self . '&edit=' . $k['id']) ?>"><?= View::icon('edit', 14) ?></a>
@@ -164,6 +174,22 @@ View::adminStart(t('nav.campaigns'), 'campaigns');
                     <div><input type="file" name="image" accept="image/jpeg,image/png,image/webp"><small class="muted"><?= e(t('camp.image_hint')) ?></small>
                     <?php if ($c['image']) : ?><label class="check"><input type="checkbox" name="remove_image" value="1"><span><?= e(t('product.remove_image')) ?></span></label><?php endif; ?></div>
                 </div>
+            </div>
+            <label class="field"><span><?= e(t('camp.video')) ?> <em class="muted">(<?= e(t('ui.optional')) ?>)</em></span>
+                <input name="video_url" value="<?= e($c['video_url']) ?>" maxlength="300" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=...">
+                <small><?= e(t('camp.video_hint')) ?></small>
+            </label>
+            <div class="field" data-filled="video_url">
+                <div class="grid-2">
+                    <label class="field"><span><?= e(t('camp.video_fit')) ?></span><select name="video_fit">
+                        <option value="contain" <?= $c['video_fit'] !== 'cover' ? 'selected' : '' ?>><?= e(t('camp.video_contain')) ?></option>
+                        <option value="cover" <?= $c['video_fit'] === 'cover' ? 'selected' : '' ?>><?= e(t('camp.video_cover')) ?></option>
+                    </select></label>
+                    <label class="field"><span><?= e(t('camp.video_seconds')) ?></span><span class="input-suffix"><input name="video_seconds" value="<?= (int) $c['video_seconds'] ?: '' ?>" inputmode="numeric" placeholder="<?= e(t('camp.video_seconds_ph')) ?>"><em><?= e(t('screens.sec')) ?></em></span></label>
+                </div>
+                <label class="check"><input type="checkbox" name="video_text" value="1" <?= $c['video_text'] ? 'checked' : '' ?>><span><?= e(t('camp.video_text')) ?></span></label>
+                <label class="check"><input type="checkbox" name="video_sound" value="1" <?= $c['video_sound'] ? 'checked' : '' ?>><span><?= e(t('camp.video_sound')) ?></span></label>
+                <small><?= e(t('camp.video_sound_hint')) ?></small>
             </div>
             <fieldset class="field"><span><?= e(t('camp.days')) ?></span>
                 <div class="days"><?php foreach ($dayNames as $d => $l) : ?><label><input type="checkbox" name="days[]" value="<?= $d ?>" <?= str_contains((string) $c['days'], (string) $d) ? 'checked' : '' ?>><span title="<?= e($l) ?>"><?= e(t('day_s.' . $d)) ?></span></label><?php endforeach; ?></div>
