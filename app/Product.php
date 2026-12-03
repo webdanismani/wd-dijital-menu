@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 require __DIR__ . '/Menu.php';
 require __DIR__ . '/Upload.php';
+require __DIR__ . '/Video.php';
 
 /**
  * Dijital menüye özel tanımlar: tablolar, varsayılanlar, örnek menü, yönetim menüsü.
  */
 final class Product
 {
-    public const DB_VERSION = 1;
+    public const DB_VERSION = 2;
 
     /** @return string[] */
     public static function schema(string $id, string $eng, string $p, bool $my): array
@@ -52,6 +53,11 @@ final class Product
                 price {$dbl} NULL,
                 old_price {$dbl} NULL,
                 image VARCHAR(120) NOT NULL DEFAULT '',
+                video_url VARCHAR(300) NOT NULL DEFAULT '',
+                video_fit VARCHAR(10) NOT NULL DEFAULT 'contain',
+                video_sound INT NOT NULL DEFAULT 0,
+                video_text INT NOT NULL DEFAULT 0,
+                video_seconds INT NOT NULL DEFAULT 0,
                 color VARCHAR(16) NOT NULL DEFAULT 'accent',
                 days VARCHAR(20) NOT NULL DEFAULT '1234567',
                 time_from VARCHAR(5) NOT NULL DEFAULT '',
@@ -84,6 +90,30 @@ final class Product
 
     public static function upgrade(int $from): void
     {
+        if ($from < 2) {
+            // 1.1.0: kampanya slaytlarında video bağlantısı
+            foreach ([
+                'video_url'     => "VARCHAR(300) NOT NULL DEFAULT ''",
+                'video_fit'     => "VARCHAR(10) NOT NULL DEFAULT 'contain'",
+                'video_sound'   => 'INT NOT NULL DEFAULT 0',
+                'video_text'    => 'INT NOT NULL DEFAULT 0',
+                'video_seconds' => 'INT NOT NULL DEFAULT 0',
+            ] as $col => $def) {
+                self::addColumn('campaigns', $col, $def);
+            }
+        }
+    }
+
+    /** Sütun yoksa ekler; yarıda kalmış bir yükseltme yeniden çalıştırılabilir. */
+    private static function addColumn(string $table, string $col, string $def): void
+    {
+        try {
+            DB::q('SELECT ' . $col . ' FROM {' . $table . '} LIMIT 1');
+            return;
+        } catch (Throwable $e) {
+            // sütun yok
+        }
+        DB::q('ALTER TABLE {' . $table . '} ADD COLUMN ' . $col . ' ' . $def);
     }
 
     /** @return array<string,string> */

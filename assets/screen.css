@@ -154,6 +154,18 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; }
 .m-dots { position: absolute; z-index: 2; right: 2.6vw; top: 4.2vh; display: flex; gap: .5vw; }
 .m-dots i { width: 1.1vh; height: 1.1vh; border-radius: 50%; background: currentColor; opacity: .3; }
 .m-dots i.is-on { opacity: .95; }
+
+/* Video slaytı: video oynamaya başlayınca görünür, o zamana kadar slaytın görseli ve yazısı durur */
+.m-slide .m-video { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #000; opacity: 0; transition: opacity .6s ease; }
+.m-slide.is-playing .m-video { opacity: 1; }
+.m-video iframe, .m-video video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.m-video video { object-fit: contain; }
+.m-video.fit-cover video { object-fit: cover; }
+.m-slide.is-video > h3, .m-slide.is-video > p, .m-slide.is-video > .m-pp { z-index: 2; transition: opacity .6s ease; }
+.m-slide.is-playing { color: #fff; }
+.m-slide.is-playing:not(.v-text) > h3, .m-slide.is-playing:not(.v-text) > p, .m-slide.is-playing:not(.v-text) > .m-pp { opacity: 0; }
+.m-slide.v-text .m-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .8) 100%); }
+
 .layout-promo .m-slide { padding: 8vh 6vw; }
 .layout-promo .m-slide h3 { font-size: 10vh; max-width: 18ch; }
 .layout-promo .m-slide p { font-size: 4vh; }
@@ -188,5 +200,5 @@ h1, h2, h3, p, ul { margin: 0; padding: 0; }
 .m-offline { position: fixed; top: 2vh; left: 50%; transform: translateX(-50%); z-index: 9; padding: .8vh 1.4vw; border-radius: 99px; background: #ffc857; color: #1d1300; font: 700 1.8vh/1 var(--font); }
 
 @media (prefers-reduced-motion: reduce) {
-	.m-cols, .m-slide { transition: none; }
+	.m-cols, .m-slide, .m-slide .m-video { transition: none; }
 }

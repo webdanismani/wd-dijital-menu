@@ -6,6 +6,7 @@
 	var wrap = document.querySelector('[data-menu]');
 	var api = root.getAttribute('data-api');
 	var CACHE = 'wdmenu-' + (root.getAttribute('data-key') || '');
+	var APP = root.getAttribute('data-app') || '';
 	var state = null;
 	var skew = 0, tzOffset = 10800, lastOk = Date.now();
 	var page = 0, pages = 1, pageTimer = null;
@@ -183,41 +184,251 @@
 
 	function promos(force) {
 		var box = $('.m-promo');
-		if (!state || state.screen.layout === 'menu') return;
+		if (!state || state.screen.layout === 'menu') {
+			clearTimeout(slideTimer);
+			videoStop(false);
+			return;
+		}
 		var list = (state.promos || []).filter(activeNow);
 		var sig = list.map(function (p) { return p.id; }).join(',');
 		if (!force && sig === activePromos.sig) return;
 		activePromos = list;
 		activePromos.sig = sig;
+		clearTimeout(slideTimer);
+		videoStop(false);
 		if (!list.length) {
 			box.innerHTML = '<div class="m-slide c-dark is-on">' + MARK.replace('m-mark', 'm-mark is-big') + '<h3>' + esc(state.screen.title || '') + '</h3><p>Afiyet olsun</p></div>';
-			clearInterval(slideTimer);
 			return;
 		}
 		box.innerHTML = list.map(function (p) {
-			return '<div class="m-slide c-' + esc(p.color) + (p.image ? ' has-img' : '') + '">' +
+			var v = p.video;
+			return '<div class="m-slide c-' + esc(p.color) + (p.image ? ' has-img' : '') + (v ? ' is-video' + (v.text ? ' v-text' : '') : '') + '">' +
 				(p.image ? '<img src="' + esc(p.image) + '" alt="">' : MARK.replace('m-mark', 'm-mark is-big')) +
+				(v ? '<div class="m-video' + (v.fit === 'cover' ? ' fit-cover' : '') + '"></div>' : '') +
 				'<h3>' + esc(p.title) + '</h3>' + (p.subtitle ? '<p>' + esc(p.subtitle) + '</p>' : '') +
 				(p.price ? '<div class="m-pp"><b>' + esc(p.price) + '</b>' + (p.old ? '<s>' + esc(p.old) + '</s>' : '') + '</div>' : '') +
 				'</div>';
 		}).join('') + (list.length > 1 ? '<div class="m-dots">' + new Array(list.length + 1).join('<i></i>') + '</div>' : '');
 		slide = -1;
 		next();
-		clearInterval(slideTimer);
-		if (list.length > 1) slideTimer = setInterval(next, state.screen.promo * 1000);
 	}
 
+	/* Sıradaki slayt. Görsel slaytlar ekranın slayt süresi kadar, videolu slaytlar video bitene kadar kalır. */
 	function next() {
 		var s = wrap.querySelectorAll('.m-slide');
+		clearTimeout(slideTimer);
+		videoStop(s.length > 1);
 		if (!s.length) return;
 		slide = (slide + 1) % s.length;
 		s.forEach(function (el, i) { el.classList.toggle('is-on', i === slide); });
 		var d = wrap.querySelectorAll('.m-dots i');
 		d.forEach(function (el, i) { el.classList.toggle('is-on', i === slide); });
-		// Slaytın rengine göre noktaların rengi
-		var dots = $('.m-dots');
-		if (dots) dots.style.color = getComputedStyle(s[slide]).color;
+		dotColor();
+		var p = activePromos[slide];
+		if (p && p.video && s[slide].querySelector('.m-video')) videoStart(p, s[slide]);
+		else if (s.length > 1) slideTimer = setTimeout(next, state.screen.promo * 1000);
 	}
+
+	/* Slaytın rengine göre noktaların rengi */
+	function dotColor() {
+		var dots = $('.m-dots'), on = wrap.querySelector('.m-slide.is-on');
+		if (dots && on) dots.style.color = getComputedStyle(on).color;
+	}
+
+	/* ---------- Video slaytları: YouTube, Vimeo veya doğrudan dosya ----------
+	   Video sessiz başlar ve oynadığı anlaşılınca görünür olur; bitince sıradaki slayta geçilir.
+	   Başlamazsa (internet yok, gömme kapalı, otomatik oynatma engelli) slayt görseli ve yazısıyla kalır. */
+	var YT = 'https://www.youtube-nocookie.com', VM = 'https://player.vimeo.com';
+	var VIDEO_MAX = 1800000; // bitişi algılanamayan video en çok 30 dakika kalır
+	var video = null, videoFails = {};
+
+	function videoSrc(v, loop) {
+		if (v.type === 'youtube') {
+			return YT + '/embed/' + v.id + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&disablekb=1&fs=0&iv_load_policy=3' +
+				'&enablejsapi=1&origin=' + encodeURIComponent(location.origin) +
+				(v.start ? '&start=' + v.start : '') + (loop ? '&loop=1&playlist=' + v.id : '');
+		}
+		if (v.type === 'vimeo') {
+			return VM + '/video/' + v.id + '?autoplay=1&muted=1&controls=0&title=0&byline=0&portrait=0&autopause=0&playsinline=1&dnt=1' +
+				'&loop=' + (loop ? 1 : 0) + (v.h ? '&h=' + v.h : '') + (v.start ? '#t=' + v.start + 's' : '');
+		}
+		return v.src;
+	}
+
+	function videoStart(p, el) {
+		var v = p.video, box = el.querySelector('.m-video');
+		// Tek slayt varsa video kendi içinde döner
+		var c = { p: p, v: v, el: el, box: box, loop: activePromos.length === 1 && !v.seconds, t0: Date.now(), started: false, ready: false, beat: 0, unmuted: 0, kick: 0 };
+		var node;
+		function on(fn) { return function () { if (video === c) fn(); }; }
+		if (v.type === 'file') {
+			node = document.createElement('video');
+			node.muted = true;
+			node.setAttribute('muted', '');
+			node.setAttribute('playsinline', '');
+			node.autoplay = true;
+			node.loop = c.loop;
+			node.preload = 'auto';
+			node.addEventListener('playing', on(videoPlaying));
+			node.addEventListener('timeupdate', on(videoBeat));
+			node.addEventListener('pause', on(videoPaused));
+			node.addEventListener('ended', on(videoEnded));
+			node.addEventListener('error', on(videoFail));
+			node.src = v.src;
+		} else {
+			node = document.createElement('iframe');
+			node.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+			node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+			node.setAttribute('frameborder', '0');
+			node.setAttribute('tabindex', '-1');
+			node.src = videoSrc(v, c.loop);
+		}
+		c.node = node;
+		video = c;
+		box.appendChild(node);
+		videoFit();
+		if (v.type === 'file') videoCmd('play');
+		// YouTube oynatıcısı, kendisine "dinliyorum" denince durumunu bildirmeye başlar
+		if (v.type === 'youtube') c.hello = setInterval(on(function () { videoPost({ event: 'listening', id: 1, channel: 'widget' }); }), 400);
+		c.wait = setTimeout(on(videoFail), videoFails[p.id] ? 12000 : 25000);
+		// Oynarken takılıp kalan video (bağlantı koptu vb.) ekranda donmuş kalmasın
+		c.pulse = setInterval(on(function () { if (c.started && Date.now() - c.beat > 30000) videoFail(); }), 5000);
+	}
+
+	function videoBeat() { if (video) video.beat = Date.now(); }
+
+	/* soft: slayt değişirken video, geçiş bitene kadar yerinde kalır */
+	function videoStop(soft) {
+		var c = video;
+		video = null;
+		if (!c) return;
+		clearTimeout(c.wait);
+		clearInterval(c.hello);
+		clearInterval(c.pulse);
+		function remove() {
+			if (!video || video.el !== c.el) c.el.classList.remove('is-playing');
+			if (c.v.type === 'file') { try { c.node.pause(); c.node.removeAttribute('src'); c.node.load(); } catch (e) {} }
+			if (c.node.parentNode) c.node.parentNode.removeChild(c.node);
+		}
+		if (soft) setTimeout(remove, 900); else remove();
+	}
+
+	/* "Doldur": çerçeve kutudan büyük tutulup ortalanır, taşan kenarlar kırpılır */
+	function videoFit() {
+		var c = video;
+		if (!c || c.v.type === 'file' || c.v.fit !== 'cover') return;
+		var W = c.box.clientWidth, H = c.box.clientHeight, r = c.v.portrait ? 9 / 16 : 16 / 9;
+		var w = Math.max(W, H * r), h = w / r;
+		c.node.style.width = Math.ceil(w) + 'px';
+		c.node.style.height = Math.ceil(h) + 'px';
+		c.node.style.left = Math.round((W - w) / 2) + 'px';
+		c.node.style.top = Math.round((H - h) / 2) + 'px';
+	}
+
+	function videoPost(msg) {
+		var c = video;
+		try { c.node.contentWindow.postMessage(c.v.type === 'youtube' ? JSON.stringify(msg) : msg, c.v.type === 'youtube' ? YT : VM); } catch (e) {}
+	}
+	function yt(func, args) { videoPost({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }); }
+	function vm(method, value) { videoPost(value === undefined ? { method: method } : { method: method, value: value }); }
+
+	function videoCmd(cmd) {
+		var c = video;
+		if (c.v.type === 'file') {
+			if (cmd === 'play') {
+				try { var pr = c.node.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+			} else c.node.muted = cmd === 'mute';
+		} else if (c.v.type === 'youtube') {
+			if (cmd === 'play') yt('playVideo');
+			else if (cmd === 'mute') yt('mute');
+			else { yt('unMute'); yt('setVolume', [100]); }
+		} else {
+			if (cmd === 'play') vm('play');
+			else if (cmd === 'mute') vm('setMuted', true);
+			else { vm('setMuted', false); vm('setVolume', 1); }
+		}
+	}
+
+	function videoPlaying() {
+		var c = video;
+		if (!c) return;
+		if (c.started) {
+			if (c.loop) clearTimeout(slideTimer); // döngü yeniden başladı
+			return;
+		}
+		c.started = true;
+		c.beat = Date.now();
+		clearTimeout(c.wait);
+		delete videoFails[c.p.id];
+		c.el.classList.add('is-playing');
+		dotColor();
+		if (c.v.type === 'youtube') yt('unloadModule', ['captions']); // izleyicinin hesabından gelen altyazı açılmasın
+		if (c.v.seconds) slideTimer = setTimeout(next, c.v.seconds * 1000);
+		else if (!c.loop) slideTimer = setTimeout(next, VIDEO_MAX);
+		if (c.v.sound) { c.unmuted = Date.now(); videoCmd('unmute'); }
+	}
+
+	function videoPaused() {
+		var c = video;
+		if (!c || !c.started || (c.v.type === 'file' && c.node.ended)) return;
+		var now = Date.now();
+		// Ses açılınca tarayıcı videoyu durdurduysa sesli oynatmaya izin yok demektir: sessiz devam edilir
+		if (c.unmuted && now - c.unmuted < 5000) { c.unmuted = 0; videoCmd('mute'); }
+		if (now - c.kick > 1500) { c.kick = now; videoCmd('play'); }
+	}
+
+	function videoEnded() {
+		var c = video;
+		if (!c) return;
+		clearTimeout(slideTimer);
+		// Döngüdeki video kendisi yeniden başlar; başlamazsa slayt baştan kurulur
+		if (c.loop) slideTimer = setTimeout(next, 4000);
+		else next();
+	}
+
+	function videoFail() {
+		var c = video;
+		if (!c) return;
+		videoFails[c.p.id] = 1;
+		clearTimeout(slideTimer);
+		videoStop(false);
+		// Slayt videosuz gösterilir; tek slaytsa bir dakika sonra yeniden denenir
+		slideTimer = setTimeout(next, activePromos.length > 1 ? Math.max(0, state.screen.promo * 1000 - (Date.now() - c.t0)) : 60000);
+	}
+
+	window.addEventListener('message', function (ev) {
+		var c = video, d = ev.data;
+		if (!c || c.v.type === 'file' || !c.node.contentWindow || ev.source !== c.node.contentWindow) return;
+		if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+		if (!d || typeof d !== 'object') return;
+		if (c.v.type === 'youtube') {
+			if (!c.ready) {
+				c.ready = true;
+				clearInterval(c.hello);
+				yt('addEventListener', ['onStateChange']);
+				yt('addEventListener', ['onError']);
+			}
+			if (d.event === 'onError') { videoFail(); return; }
+			if (d.info && typeof d.info.currentTime === 'number' && d.info.currentTime !== c.at) { c.at = d.info.currentTime; videoBeat(); }
+			var st = d.event === 'onStateChange' ? d.info : (d.info && typeof d.info.playerState === 'number' ? d.info.playerState : null);
+			if (st === 1) videoPlaying();
+			else if (st === 2) videoPaused();
+			else if (st === 0) videoEnded();
+		} else {
+			// Vimeo kendiliğinden başlar; hazır olunca ayrıca "play" göndermek otomatik oynatmayı kilitliyor
+			if (d.event === 'ready') {
+				if (!c.ready) {
+					c.ready = true;
+					['playing', 'timeupdate', 'pause', 'ended'].forEach(function (n) { vm('addEventListener', n); });
+				}
+			} else if (d.event === 'timeupdate' || d.event === 'playProgress') {
+				videoBeat();
+				if (d.data && d.data.seconds > 0.2) videoPlaying();
+			} else if (d.event === 'playing') videoPlaying();
+			else if (d.event === 'pause') videoPaused();
+			else if (d.event === 'ended' || d.event === 'finish') videoEnded();
+		}
+	});
 
 	/* ---------- Saat ---------- */
 	function clock() {
@@ -257,6 +468,7 @@
 				lastOk = Date.now();
 				offline(false);
 				if (d.now) skew = d.now * 1000 - Date.now();
+				if (updated(d.app)) return;
 				if (!d.same) {
 					apply(d);
 					try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
@@ -268,6 +480,18 @@
 		x.send();
 	}
 	function schedule() { clearTimeout(pollTimer); pollTimer = setTimeout(poll, 30000); }
+
+	/* Yazılım güncellendiyse ekran yeni sürümü almak için kendini yeniler (10 dakikada en çok bir kez) */
+	function updated(v) {
+		if (!v || !APP || v === APP) return false;
+		try {
+			var k = CACHE + '-reload';
+			if (Date.now() - (+sessionStorage.getItem(k) || 0) < 600000) return false;
+			sessionStorage.setItem(k, String(Date.now()));
+		} catch (e) { return false; }
+		location.reload();
+		return true;
+	}
 
 	var initial = null;
 	try { initial = JSON.parse(document.getElementById('initial').textContent); } catch (e) {}

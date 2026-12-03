@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 define('APP_NAME', 'WD Dijital Menü');
 define('APP_SLUG', 'wdmenu');
-define('APP_VERSION', '1.0.0');
+define('APP_VERSION', '1.1.0');
 define('APP_ROOT', dirname(__DIR__));
 define('APP_DATA', APP_ROOT . '/data');
 define('APP_AUTHOR_URL', 'https://webdanismani.com');
